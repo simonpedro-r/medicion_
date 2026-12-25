@@ -4,267 +4,286 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Medir con cámara</title>
-<meta name="claude:search" content="Cinta métrica de cámara para el teléfono. Abre la cámara trasera, se apunta con un círculo central y se marcan dos o más puntos para ver en vivo la distancia entre ellos, el total y el área si se cierra la figura. Pantalla completa sobre la imagen de la cámara, con lectura amarilla de cinta métrica y un botón grande para añadir puntos. Parecida a una app de medición en realidad aumentada.">
+<meta name="description" content="Mide distancias en vivo con la cámara del teléfono, usando una hoja de papel como escala.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@700&family=Barlow:wght@400;600&display=swap">
 <style>
 :root{color-scheme:dark;--tape:#ffd60a;--ink:#171613}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%}
-body{margin:0;background:var(--ink);color:#fff;font:16px/1.4 Barlow,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
-body.xr{background:transparent}body.xr video{display:none}
-video,canvas{position:fixed;inset:0;width:100%;height:100%}
-video{object-fit:cover}canvas{pointer-events:none}
-button,input{font:600 16px/1.2 Barlow,system-ui,sans-serif;min-height:48px;border-radius:10px;border:0;padding:0 16px;background:#171613d9;color:#fff}
+body{margin:0;background:var(--ink);color:#fff;font:16px/1.4 Barlow,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+video{position:fixed;width:2px;height:2px;opacity:.01;pointer-events:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+button,select{font:600 16px/1.2 Barlow,system-ui,sans-serif;min-height:48px;border-radius:10px;border:0;padding:0 14px;background:#171613d9;color:#fff}
 button{cursor:pointer;touch-action:manipulation}button:disabled{opacity:.4}
 :focus-visible{outline:3px solid #4db2ff;outline-offset:2px}
 #hud{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none}
-#hud button,#hud input{pointer-events:auto}
+#hud button,#hud select{pointer-events:auto}
 #tape{background:var(--tape);color:var(--ink);padding:10px 16px 24px;position:relative;display:flex;align-items:baseline;flex-wrap:wrap;column-gap:12px}
 #tape::after{content:"";position:absolute;inset:auto 0 0;height:16px;background:repeating-linear-gradient(90deg,#171613 0 2px,transparent 2px 60px),repeating-linear-gradient(90deg,#171613 0 1px,transparent 1px 6px) 0 100%/100% 8px no-repeat}
 #big{font:700 44px/1 "Barlow Semi Condensed",system-ui,sans-serif;font-variant-numeric:tabular-nums}
 #sub{font-weight:600;font-variant-numeric:tabular-nums}
-#low{display:grid;gap:12px;padding:16px;padding-bottom:max(20px,env(safe-area-inset-bottom,0px))}
+#low{display:grid;gap:10px;padding:16px;padding-bottom:20px}
 #hint{justify-self:center;background:#171613d9;border-radius:10px;padding:8px 14px;text-align:center;max-width:460px}
-#gyro{display:flex;gap:8px;justify-content:center}
-#hbox{display:flex;align-items:center;background:#171613d9;border-radius:10px;font-size:14px;padding-left:12px}
-#hbox button,#hbox input{background:none;padding:0;width:44px;text-align:center}
-#hbox button{font-size:24px}#hbox input{width:46px;appearance:textfield;-moz-appearance:textfield;border-bottom:2px solid var(--tape);border-radius:0;min-height:32px}
-#hbox input::-webkit-inner-spin-button{display:none}
-#high[aria-pressed=true]{background:var(--tape);color:var(--ink)}
+.row{display:flex;gap:8px;justify-content:center}
 #keys{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px;max-width:460px;width:100%;margin:auto}
 #add{width:84px;height:84px;border-radius:50%;background:#fff;border:6px solid var(--tape);background-clip:padding-box;position:relative;padding:0}
 #add::before,#add::after{content:"";position:absolute;inset:0;margin:auto;background:var(--ink);width:32px;height:5px;border-radius:3px}
 #add::after{width:5px;height:32px}
-#gate{position:fixed;inset:0;background:var(--tape);color:var(--ink);display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:20px;padding:32px max(24px,calc(50vw - 240px)) 72px}
-#gate::after{content:"";position:absolute;inset:auto 0 0;height:44px;background:repeating-linear-gradient(90deg,#171613 0 3px,transparent 3px 100px),repeating-linear-gradient(90deg,#171613 0 2px,transparent 2px 10px) 0 100%/100% 22px no-repeat}
+#gate{position:fixed;inset:0;background:var(--tape);color:var(--ink);display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:20px;padding:32px max(24px,calc(50vw - 240px))}
 #gate h1{font:700 52px/1.05 "Barlow Semi Condensed",system-ui,sans-serif;margin:0}
 #gate p{margin:0;font-size:18px;max-width:30em}
 #go{font-size:20px;min-height:60px;padding:0 28px;background:var(--ink)}
-#msg{font-weight:600}
-#gate.live{background:#171613b0;color:#fff}#gate.live #go{background:var(--tape);color:var(--ink)}
 </style>
 </head>
 <body>
 <video id="vid" playsinline muted autoplay></video>
-<canvas id="cv"></canvas>
+<canvas id="cv" aria-label="Cámara. Toca para marcar un punto."></canvas>
 <div id="hud" hidden>
 <div id="tape"><output id="big">0 cm</output><span id="sub"></span></div>
 <div id="low">
 <div id="hint" role="status"></div>
-<div id="gyro">
-<div id="hbox"><label for="hcm">Teléfono a (cm)</label><button id="hm" aria-label="Bajar 5 cm">−</button><input id="hcm" type="number" inputmode="numeric" min="10" max="400"><button id="hp" aria-label="Subir 5 cm">+</button></div>
-<button id="high" aria-pressed="false">Altura</button>
+<div class="row">
+<select id="kind" aria-label="Objeto de referencia"><option value="letter">Hoja carta</option><option value="a4">Hoja A4</option><option value="legal">Hoja oficio (33 cm)</option></select>
+<button id="other" hidden>No es esta</button>
+<button id="pause" aria-pressed="false">Pausar</button>
 </div>
-<div id="keys"><button id="undo">Deshacer</button><button id="add" aria-label="Marcar punto"></button><button id="new">Nueva</button></div>
+<div id="keys"><button id="undo">Deshacer</button><button id="add" aria-label="Marcar el punto del centro"></button><button id="new">Nueva</button></div>
 </div>
 </div>
 <main id="gate">
 <h1>Medir con cámara</h1>
-<p>Apunta, marca dos o más puntos y lee la distancia.</p>
+<p id="msg" role="alert">Permite el uso de la cámara para empezar.</p>
 <button id="go">Abrir cámara</button>
-<p id="msg" role="alert" hidden></p>
 </main>
 <script>
 {
 const $=i=>document.getElementById(i),cv=$('cv'),cx=cv.getContext('2d'),vid=$('vid');
-const TAPE='#ffd60a';
-const add=(a,b,k=1)=>a.map((v,i)=>v+b[i]*k),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],len=a=>Math.hypot(...a),unit=a=>a.map(v=>v/(len(a)||1));
-const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dist=(a,b)=>len(add(a,b,-1));
-let mode=null;          // 'xr' (realidad aumentada) o 'gyro' (cámara + inclinación)
-let shapes=[{pts:[],closed:false}],target=null,view=null,h=1.4,high=false,W=0,H=0;
-try{h=Math.min(4,Math.max(.1,+localStorage.medirAltura||1.4))}catch{}
-const cur=()=>shapes[shapes.length-1];
+const TAPE='#ffd60a',BLUE='#4db2ff';
+// Medidas reales de la referencia en mm (lado largo, lado corto)
+const REF={letter:[279.4,215.9],a4:[297,210],legal:[330,216]};
+const PROC=1280;        // lado largo de la imagen que analiza el detector
+let W=0,H=0,shown=null,spare=null;            // cuadro en pantalla y cuadro en análisis
+let quad=null,hom=null,lastQuad=null,miss=0,all=[],skip=null,fits={};
+let shapes=[{pts:[],closed:false}],paused=false,touch=null,det='load';
+const cur=()=>shapes[shapes.length-1],D=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+
+/* ---------- Geometría ---------- */
+function homography(p,q){ // lleva 4 puntos p a 4 puntos q
+  const A=[];
+  p.forEach((a,i)=>{const b=q[i];A.push([a.x,a.y,1,0,0,0,-a.x*b.x,-a.y*b.x,b.x],[0,0,0,a.x,a.y,1,-a.x*b.y,-a.y*b.y,b.y])});
+  for(let c=0;c<8;c++){
+    let m=c;for(let r=c+1;r<8;r++)if(Math.abs(A[r][c])>Math.abs(A[m][c]))m=r;
+    if(Math.abs(A[m][c])<1e-12)return null;
+    [A[c],A[m]]=[A[m],A[c]];
+    for(let r=0;r<8;r++)if(r!==c){const k=A[r][c]/A[c][c];for(let j=c;j<9;j++)A[r][j]-=k*A[c][j]}
+  }
+  return[...A.map((r,i)=>r[8]/r[i]),1];
+}
+const den=(h,p)=>h[6]*p.x+h[7]*p.y+h[8];
+const map=(h,p)=>{const w=den(h,p);return{x:(h[0]*p.x+h[1]*p.y+h[2])/w,y:(h[3]*p.x+h[4]*p.y+h[5])/w}};
+const long=()=>Math.max(shown.width,shown.height);
+const norm=p=>({x:(p.x-shown.width/2)/long(),y:(p.y-shown.height/2)/long()}),denorm=p=>({x:p.x*long()+shown.width/2,y:p.y*long()+shown.height/2});
+const rect=([w,h])=>[{x:0,y:0},{x:w,y:0},{x:w,y:h},{x:0,y:h}];
+const ref=()=>REF[$('kind').value];
+function clockwise(q){
+  const c=mid(q);return[...q].sort((a,b)=>Math.atan2(a.y-c.y,a.x-c.x)-Math.atan2(b.y-c.y,b.x-c.x));
+}
+const mid=q=>({x:q.reduce((s,p)=>s+p.x,0)/4,y:q.reduce((s,p)=>s+p.y,0)/4});
+const turn=(q,k)=>[0,1,2,3].map(i=>q[(i+k)%4]);
+const apart=(a,b)=>a.reduce((s,p,i)=>s+D(p,b[i]),0)/4;
+// Cuánto difiere de lo que vería una cámara de teléfono si fuera un rectángulo de lados d
+function misfit(q,d){
+  const m=homography(rect([1,d[1]/d[0]]),q.map(norm));if(!m)return 9;
+  const f=.78,n=(a,b,c)=>(a*a+b*b)/(f*f)+c*c,A=n(m[0],m[3],m[6]),B=n(m[1],m[4],m[7]);
+  return Math.abs(Math.log(A/B))/2+Math.abs((m[0]*m[1]+m[3]*m[4])/(f*f)+m[6]*m[7])/Math.sqrt(A*B);
+}
+const solve=q=>{const i=homography(q.map(norm),rect(ref())),o=homography(rect(ref()),q.map(norm));return i&&o&&{i,o,s:Math.sign(den(i,norm(q[0]))),so:Math.sign(den(o,{x:0,y:0}))}};
+const toPlane=(h,p)=>{const n=norm(p);return den(h.i,n)*h.s>1e-3?map(h.i,n):null};
+const toImage=p=>den(hom.o,p)*hom.so>1e-3?denorm(map(hom.o,p)):null;
+// Error probable (mm) de un punto: esquinas a ±0,4 px y dedo a ±1 px de la imagen analizada
+function pointErr(p){
+  const px=long()/PROC,b=toPlane(hom,p);let s=0;
+  for(const k of['x','y']){
+    const q=toPlane(hom,{...p,[k]:p[k]+px});if(!b||!q)return NaN;s+=D(b,q)**2;
+    for(let i=0;i<4;i++){const c=quad.map(v=>({...v}));c[i][k]+=.4*px;const t=solve(c),r=t&&toPlane(t,p);if(!r)return NaN;s+=D(b,r)**2}
+  }
+  return Math.sqrt(s);
+}
+const pointAt=p=>{const m=hom&&toPlane(hom,p);if(!m)return null;m.e=pointErr(p);return m.e<ref()[0]?m:null};
 
 /* ---------- Medidas ---------- */
 const nf=(v,d)=>v.toLocaleString('es',{minimumFractionDigits:d,maximumFractionDigits:d});
-const show=m=>(mode==='gyro'?'≈ ':'')+(m<1?nf(m*100,mode==='gyro'?0:1)+' cm':nf(m,2)+' m');
-const total=s=>s.pts.reduce((t,p,i)=>t+(i?dist(p,s.pts[i-1]):0),0)+(s.closed?dist(s.pts[0],s.pts[s.pts.length-1]):0);
-function area(p){let n=[0,0,0];for(let i=1;i<p.length-1;i++)n=add(n,cross(add(p[i],p[0],-1),add(p[i+1],p[0],-1)));return len(n)/2}
+const show=mm=>mm<1000?nf(mm/10,1)+' cm':nf(mm/1000,3)+' m';
+const sides=s=>{const r=s.pts.slice(1).map((p,i)=>[s.pts[i],p]);if(s.closed)r.push([s.pts[s.pts.length-1],s.pts[0]]);return r};
+const sum=l=>({v:l.reduce((t,[a,b])=>t+D(a,b),0),e:Math.hypot(...l.map(([a,b])=>Math.hypot(a.e,b.e)))});
+const area=p=>Math.abs(p.reduce((t,a,i)=>{const b=p[(i+1)%p.length];return t+a.x*b.y-a.y*b.x},0))/2e6;
 
-/* ---------- Modo cámara + inclinación ----------
-   El teléfono está a h metros de la superficie. El rayo del centro de la cámara
-   corta esa superficie en un punto; entre dos cortes se conoce la distancia real. */
-let ori=null,axes=null;
-function device(a,b,g){ // ejes X, Y, Z del teléfono en el mundo (Z hacia arriba)
-  const r=Math.PI/180,cA=Math.cos(a*r),sA=Math.sin(a*r),cB=Math.cos(b*r),sB=Math.sin(b*r),cG=Math.cos(g*r),sG=Math.sin(g*r);
-  return[[cA*cG-sA*sB*sG,sA*cG+cA*sB*sG,-cB*sG],[-sA*cB,cA*cB,sB],[cA*sG+sA*sB*cG,sA*sG-cA*sB*cG,cB*cG]];
+/* ---------- Detección ---------- */
+let reply=null;const worker=new Worker('detector.js');
+worker.onmessage=e=>{if(e.data.ready)det='ok';else if(e.data.error)det='fail';else reply?.(e.data.quads)};
+worker.onerror=()=>{det='fail';reply?.([])};
+const small=document.createElement('canvas'),sx=small.getContext('2d',{willReadFrequently:true});
+function detect(c){
+  const k=Math.min(1,PROC/Math.max(c.width,c.height)),w=Math.round(c.width*k),h=Math.round(c.height*k);
+  if(small.width!==w||small.height!==h){small.width=w;small.height=h}
+  sx.drawImage(c,0,0,w,h);const d=sx.getImageData(0,0,w,h).data.buffer;
+  return new Promise(r=>{reply=q=>{reply=null;r(q.map(t=>t.map(p=>({x:(p.x+.5)/k-.5,y:(p.y+.5)/k-.5}))))};worker.postMessage({id:0,w,h,data:d},[d])});
 }
-function onOri(e){
-  if(e.beta==null)return;ori=true;
-  const [x,y,z]=device(e.alpha||0,e.beta,e.gamma||0),t=(screen.orientation?.angle??window.orientation??0)*Math.PI/180;
-  let U=add(x.map(v=>v*Math.sin(t)),y,Math.cos(t)),F=z.map(v=>-v);
-  if(axes){const k=.25;F=unit(add(axes.F,add(F,axes.F,-1),k));U=add(axes.U,add(U,axes.U,-1),k)} // suaviza el temblor
-  U=unit(add(U,F,-dot(U,F)));axes={F,U,R:cross(F,U)};
-}
-function aim(F,h,base){ // punto apuntado: sobre la superficie o, con base, en su vertical
-  if(base){const r=Math.hypot(base[0],base[1]),q=Math.hypot(F[0],F[1]);if(q<.15)return null;const z=h+r*F[2]/q;return z>0?[base[0],base[1],z]:null}
-  if(F[2]>-.12)return null;const t=h/-F[2];return[F[0]*t,F[1]*t,0];
-}
-function tick(){
-  if(mode!=='gyro')return;
-  if(axes){
-    const{F,U,R}=axes,C=[0,0,h],vw=vid.videoWidth||W,vh=vid.videoHeight||H,f=.78*Math.max(vw,vh)*Math.max(W/vw,H/vh);
-    view={cam:p=>{const d=add(p,C,-1);return[dot(d,R),dot(d,U),-dot(d,F)]},px:c=>({x:W/2+f*c[0]/-c[2],y:H/2-f*c[1]/-c[2]})};
-    const s=cur(),base=high&&s.pts.length&&!s.closed?s.pts[s.pts.length-1]:null,p=aim(F,h,base);
-    target=p&&{p,u:[1,0,0],v:[0,1,0],r:.035*dist(p,C)};
+function choose(found){
+  const L=long(),d=ref();
+  all=found.map(q=>{q=clockwise(q);const m=[0,1].map(k=>misfit(turn(q,k),d)),k=m[0]<=m[1]?0:1;return{q:turn(q,k),m:m[k],c:mid(q),a:D(q[0],q[2])*D(q[1],q[3])}}).filter(o=>o.m<.16);
+  let best=null;
+  if(quad){ // sigue la misma hoja
+    for(const o of all)for(const k of[0,1,2,3]){const t=turn(o.q,k),e=apart(t,quad);if(e<L*.08&&(!best||e<best.e))best={e,q:t}}
   }
-  render();requestAnimationFrame(tick);
+  if(!best&&(!quad||miss>4)){
+    const ok=all.filter(o=>!skip||D(o.c,skip)>L*.05);
+    const o=ok.sort((a,b)=>b.a*Math.exp(-12*b.m)-a.a*Math.exp(-12*a.m))[0];
+    if(o){
+      let q=o.q;
+      if(lastQuad){const c=mid(q),l=mid(lastQuad),rel=(t,m)=>t.map(p=>({x:p.x-m.x,y:p.y-m.y})),t=turn(q,2);if(apart(rel(t,c),rel(lastQuad,l))<apart(rel(q,c),rel(lastQuad,l)))q=t}
+      best={e:1e9,q};
+    }
+  }
+  if(best){
+    if(quad&&best.e<L*.0015)best.q=quad.map((p,i)=>({x:p.x+(best.q[i].x-p.x)*.3,y:p.y+(best.q[i].y-p.y)*.3})); // teléfono quieto: promedia
+    quad=lastQuad=best.q;miss=0;hom=solve(quad);
+    for(const k in REF){const m=Math.min(misfit(quad,REF[k]),misfit(turn(quad,1),REF[k]));fits[k]=k in fits?fits[k]*.9+m*.1:m}
+  }else{hom=null;if(++miss>5)quad=null}
 }
-async function openCam(){
-  if(vid.srcObject)return;
-  if(!navigator.mediaDevices?.getUserMedia)throw{name:'Insecure'};
-  vid.srcObject=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});
-  await vid.play().catch(()=>{});
-}
-async function startGyro(){
-  addEventListener('deviceorientation',onOri);
-  await openCam();
-  for(let i=0;i<20&&!ori;i++)await new Promise(r=>setTimeout(r,100));
-  if(!ori){stopCam();throw{name:'NoMotion'}}
-  begin('gyro');tick();
-}
-function stopCam(){vid.srcObject?.getTracks().forEach(t=>t.stop());vid.srcObject=null}
-
-/* ---------- Modo realidad aumentada (WebXR + ARCore) ---------- */
-async function startXR(){
-  const s=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['hit-test','local','dom-overlay'],domOverlay:{root:document.body}});
-  try{
-    const gl=document.createElement('canvas').getContext('webgl',{xrCompatible:true,alpha:true});
-    s.updateRenderState({baseLayer:new XRWebGLLayer(s,gl)});
-    const ref=await s.requestReferenceSpace('local'),eye=await s.requestReferenceSpace('viewer');
-    const src=await s.requestHitTestSource({space:eye,entityTypes:['plane','point']}).catch(()=>s.requestHitTestSource({space:eye}));
-    s.addEventListener('end',()=>{document.body.classList.remove('xr');mode=null;target=view=null;$('hud').hidden=true;$('gate').hidden=false;cx.clearRect(0,0,W,H)});
-    document.body.classList.add('xr');begin('xr');
-    const frame=(t,fr)=>{
-      s.requestAnimationFrame(frame);
-      gl.bindFramebuffer(gl.FRAMEBUFFER,s.renderState.baseLayer.framebuffer);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
-      const pose=fr.getViewerPose(ref);target=null;view=null;
-      if(pose){
-        const v=pose.views[0],M=v.transform.inverse.matrix,P=v.projectionMatrix;
-        view={cam:p=>[0,1,2].map(i=>M[i]*p[0]+M[4+i]*p[1]+M[8+i]*p[2]+M[12+i]),
-          px:c=>({x:((P[0]*c[0]+P[8]*c[2])/-c[2]+1)/2*W,y:(1-(P[5]*c[1]+P[9]*c[2])/-c[2])/2*H})};
-        const m=fr.getHitTestResults(src)[0]?.getPose(ref)?.transform.matrix;
-        if(m){const p=[m[12],m[13],m[14]];target={p,u:[m[0],m[1],m[2]],v:[m[8],m[9],m[10]],r:.035*len(view.cam(p))}}
+async function loop(){
+  for(;;){
+    await new Promise(requestAnimationFrame);
+    if(!paused&&vid.readyState>=2&&vid.videoWidth){
+      spare??=document.createElement('canvas');
+      if(spare.width!==vid.videoWidth||spare.height!==vid.videoHeight){spare.width=vid.videoWidth;spare.height=vid.videoHeight}
+      spare.getContext('2d').drawImage(vid,0,0);
+      const q=det==='ok'?await detect(spare):null;
+      if(!paused){ // se muestra el mismo cuadro analizado: los puntos quedan exactos
+        [shown,spare]=[spare,shown];
+        if(q)choose(q);
       }
-      render();
-    };
-    s.requestAnimationFrame(frame);
-  }catch(e){s.end().catch(()=>{});throw e}
+    }
+    render();
+  }
+}
+
+// Si la forma encaja claramente mejor con otro tamaño de hoja, devuelve cuál
+function doubt(){
+  const k=$('kind').value,b=Object.keys(fits).sort((a,b)=>fits[a]-fits[b])[0];
+  return b&&b!==k&&fits[b]<.03&&fits[k]-fits[b]>.045?b:null;
 }
 
 /* ---------- Dibujo ---------- */
-function seg(a,b){ // proyecta un tramo recortando lo que queda detrás de la cámara
-  let p=view.cam(a),q=view.cam(b);const n=-.03;
-  if(p[2]>n&&q[2]>n)return null;
-  if(p[2]>n)p=add(p,add(q,p,-1),(n-p[2])/(q[2]-p[2]));else if(q[2]>n)q=add(q,add(p,q,-1),(n-q[2])/(p[2]-q[2]));
-  return[view.px(p),view.px(q)];
-}
-function stroke(color,w){cx.strokeStyle='#000a';cx.lineWidth=w+3;cx.stroke();cx.strokeStyle=color;cx.lineWidth=w;cx.stroke()}
+const view=()=>{const s=Math.max(W/shown.width,H/shown.height);return{s,x:(W-shown.width*s)/2,y:(H-shown.height*s)/2}};
+const S=p=>{const v=view();return{x:p.x*v.s+v.x,y:p.y*v.s+v.y}},I=p=>{const v=view();return{x:(p.x-v.x)/v.s,y:(p.y-v.y)/v.s}};
+const P=p=>{const i=hom&&toImage(p);return i&&S(i)};
+function stroke(color,w){cx.lineCap=cx.lineJoin='round';cx.strokeStyle='#000a';cx.lineWidth=w+3;cx.stroke();cx.strokeStyle=color;cx.lineWidth=w;cx.stroke()}
 function line(a,b,color,dash){
-  const s=seg(a,b);if(!s)return;
-  cx.setLineDash(dash?[8,9]:[]);cx.beginPath();cx.moveTo(s[0].x,s[0].y);cx.lineTo(s[1].x,s[1].y);stroke(color,3.5);cx.setLineDash([]);
-  return{x:(s[0].x+s[1].x)/2,y:(s[0].y+s[1].y)/2,t:show(dist(a,b)),color};
+  const p=P(a),q=P(b);if(!p||!q)return;
+  cx.setLineDash(dash?[8,9]:[]);cx.beginPath();cx.moveTo(p.x,p.y);cx.lineTo(q.x,q.y);stroke(color,3);cx.setLineDash([]);
+  return{x:(p.x+q.x)/2,y:(p.y+q.y)/2,t:show(D(a,b)),color};
+}
+const poly=q=>{cx.beginPath();q.map(S).forEach((p,i)=>i?cx.lineTo(p.x,p.y):cx.moveTo(p.x,p.y));cx.closePath()};
+function loupe(p){
+  const r=66,v=view(),z=Math.max(v.s*3,1.5),x=p.x<W/2?W-r-14:r+14,y=$('tape').offsetHeight+r+12,i=I(p);
+  cx.save();cx.beginPath();cx.arc(x,y,r,0,7);cx.fillStyle='#171613';cx.fill();cx.save();cx.clip();
+  cx.drawImage(shown,x-i.x*z,y-i.y*z,shown.width*z,shown.height*z);
+  for(const[c,w]of[['#000',3],['#fff',1]]){cx.strokeStyle=c;cx.lineWidth=w;cx.beginPath();cx.moveTo(x-r,y);cx.lineTo(x+r,y);cx.moveTo(x,y-r);cx.lineTo(x,y+r);cx.stroke()}
+  cx.restore();cx.strokeStyle=TAPE;cx.lineWidth=4;cx.beginPath();cx.arc(x,y,r,0,7);cx.stroke();cx.restore();
+}
+// Punto que se está apuntando: el dedo si toca la pantalla, si no el centro
+const aimPos=()=>touch?touch.p:{x:W/2,y:H/2};
+function snap(p){ // se pega al primer punto para cerrar la figura
+  const c=cur();if(touch?.move||c.closed||c.pts.length<3)return false;const a=P(c.pts[0]);return a&&D(a,p)<24;
 }
 function render(){
   const r=devicePixelRatio||1;W=innerWidth;H=innerHeight;
   if(cv.width!==Math.round(W*r)||cv.height!==Math.round(H*r)){cv.width=Math.round(W*r);cv.height=Math.round(H*r)}
-  cx.setTransform(r,0,0,r,0,0);cx.clearRect(0,0,W,H);cx.lineCap='round';
-  const c=cur(),tags=[];
-  if(view){
-    // Imán: el círculo se pega a un punto ya marcado
-    if(target){const a=view.px(view.cam(target.p));let best=26;
-      for(const s of shapes)s.pts.forEach((p,i)=>{const k=view.cam(p);if(k[2]>-.03||(s===c&&i===s.pts.length-1))return;const b=view.px(k),d=Math.hypot(a.x-b.x,a.y-b.y);if(d<best){best=d;target.p=p;target.snap=s===c?i:-1}})}
-    for(const s of shapes){
-      s.pts.forEach((p,i)=>{if(i)tags.push(line(s.pts[i-1],p,'#fff'))});
-      if(s.closed)tags.push(line(s.pts[s.pts.length-1],s.pts[0],'#fff'));
-    }
-    if(target&&c.pts.length&&!c.closed)tags.push(line(c.pts[c.pts.length-1],target.p,TAPE,true));
-    for(const s of shapes)for(const p of s.pts){const k=view.cam(p);if(k[2]>-.03)continue;const q=view.px(k);cx.beginPath();cx.arc(q.x,q.y,6,0,7);cx.fillStyle='#fff';cx.fill();cx.strokeStyle='#171613';cx.lineWidth=2;cx.stroke()}
-    if(target){
-      cx.beginPath();let ok=true;
-      for(let i=0;i<=32;i++){const a=i/32*2*Math.PI,k=view.cam(add(add(target.p,target.u,Math.cos(a)*target.r),target.v,Math.sin(a)*target.r));if(k[2]>-.03){ok=false;break}const q=view.px(k);i?cx.lineTo(q.x,q.y):cx.moveTo(q.x,q.y)}
-      if(ok)stroke(target.snap!=null?'#4db2ff':TAPE,3.5);
-      const q=view.px(view.cam(target.p));cx.beginPath();cx.arc(q.x,q.y,4,0,7);cx.fillStyle='#fff';cx.fill();
-    }
-  }
-  if(!target){cx.beginPath();cx.arc(W/2,H/2,24,0,7);cx.setLineDash([6,8]);stroke('#fff',2.5);cx.setLineDash([])}
+  cx.setTransform(r,0,0,r,0,0);cx.clearRect(0,0,W,H);
+  if(!shown)return panel(null,null);
+  const v=view();cx.drawImage(shown,v.x,v.y,shown.width*v.s,shown.height*v.s);
+  if(touch?.move&&hom){const m=pointAt(I(touch.p));if(m)Object.assign(touch.move,m)}
+  const c=cur(),a=aimPos(),near=snap(a),aim=near?c.pts[0]:pointAt(I(a)),tags=[];
+  if(quad&&hom){poly(quad);cx.fillStyle='#4db2ff2e';cx.fill();stroke(BLUE,2.5)}
+  for(const s of shapes)for(const[p,q]of sides(s))tags.push(line(p,q,'#fff'));
+  if(aim&&!touch?.move&&c.pts.length&&!c.closed)tags.push(line(c.pts[c.pts.length-1],aim,TAPE,true));
+  for(const s of shapes)for(const p of s.pts){const q=P(p);if(!q)continue;cx.beginPath();cx.arc(q.x,q.y,5,0,7);cx.fillStyle='#fff';cx.fill();cx.strokeStyle='#171613';cx.lineWidth=2;cx.stroke()}
+  if(!touch){cx.beginPath();cx.arc(a.x,a.y,18,0,7);cx.moveTo(a.x-6,a.y);cx.lineTo(a.x+6,a.y);cx.moveTo(a.x,a.y-6);cx.lineTo(a.x,a.y+6);stroke(near?BLUE:aim?TAPE:'#fff',2)}
   cx.font='700 18px "Barlow Semi Condensed",system-ui,sans-serif';cx.textAlign='center';cx.textBaseline='middle';
   for(const t of tags)if(t){const w=cx.measureText(t.t).width+16;cx.fillStyle=t.color;cx.beginPath();cx.roundRect(t.x-w/2,t.y-14,w,28,6);cx.fill();cx.fillStyle='#171613';cx.fillText(t.t,t.x,t.y+1)}
-  panel(c);
+  if(touch)loupe(touch.p);
+  panel(aim,near);
 }
 const text=(e,t)=>{if(e.textContent!==t)e.textContent=t};
-function panel(c){
-  const n=c.pts.length,live=target&&n&&!c.closed?dist(c.pts[n-1],target.p):null;
-  let big=show(0),sub='',hint;
-  if(c.closed){big=show(total(c));sub='Perímetro. Área: '+nf(area(c.pts),2)+' m²'}
-  else if(n>1){big=show(total(c));sub=(n>2?n-1+' tramos. ':'')+(live!=null?'Hasta el círculo: '+show(live):'')}
-  else if(live!=null)big=show(live);
-  if(!target)hint=mode==='xr'?'Mueve el teléfono despacio, apuntando a la superficie.':high&&n?'Aléjate un poco de la vertical para medir la altura.':'Apunta más abajo, hacia la superficie.';
-  else if(!n)hint='Pon el círculo en el inicio y toca el botón +.';
-  else if(c.closed)hint='Figura cerrada. Toca Nueva para seguir midiendo.';
-  else if(n===1)hint=mode==='gyro'?(high?'Sube el círculo hasta la parte de arriba y toca +.':'Gira el teléfono sin moverte de sitio y marca el final.'):'Lleva el círculo al final y toca +.';
-  else hint=target.snap===0&&n>2?'Toca + para cerrar la figura.':'Marca más puntos o toca Nueva.';
-  text($('big'),big);text($('sub'),sub);text($('hint'),hint);
-  $('add').disabled=!target||c.closed;$('undo').disabled=!n&&shapes.length<2;$('new').disabled=!n;
+function panel(aim,near){
+  const c=cur(),n=c.pts.length,label=k=>$('kind').querySelector(`[value=${k}]`).text.replace('Hoja','hoja').replace(/ \(.*/,''),name=label($('kind').value),maybe=hom&&doubt();
+  let m=null,sub='',hint;
+  if(n>1)m=sum(sides(c));else if(n&&aim)m=sum([[c.pts[0],aim]]);
+  if(m&&m.e===m.e)sub='± '+(m.e<100?nf(Math.max(m.e/10,.1),1)+' cm':nf(m.e/1000,2)+' m');
+  if(c.closed)sub+='. Área: '+nf(area(c.pts),area(c.pts)<1?4:2)+' m²';
+  else if(n>2)sub+=', '+(n-1)+' tramos';
+  const tiny=quad&&D(quad[0],quad[2])<long()*.16;
+  if(det==='load')hint='Preparando el reconocimiento. Solo tarda la primera vez.';
+  else if(det==='fail')hint='No se pudo cargar el reconocimiento. Revisa la conexión y recarga la página.';
+  else if(!hom)hint=`Pon la ${name} junto a lo que vas a medir, entera a la vista.`;
+  else if(tiny)hint=`La ${name} se ve pequeña. Acércate para medir mejor.`;
+  else if(maybe)hint=`Por la forma parece ${label(maybe)}, no ${name}. Revisa el tamaño elegido abajo.`;
+  else if(c.closed)hint='Figura cerrada. Toca Nueva para seguir.';
+  else if(near)hint='Marca aquí para cerrar la figura.';
+  else if(!n)hint=`${name[0].toUpperCase()+name.slice(1)} reconocida. Toca el inicio, o apunta con el centro y usa +.`;
+  else if(n===1)hint='Marca el final sin perder de vista la referencia.';
+  else hint='Arrastra un punto para corregirlo, o marca otro.';
+  text($('big'),m?show(m.v):'0 cm');text($('sub'),sub);text($('hint'),hint);
+  $('add').disabled=!aim||c.closed;$('undo').disabled=!n&&shapes.length<2;$('new').disabled=!n;$('other').hidden=!hom||paused||all.length<2;
 }
 
 /* ---------- Controles ---------- */
-$('add').onclick=()=>{
-  const c=cur();if(!target||c.closed)return;
-  if(target.snap===0&&c.pts.length>2)c.closed=true;else c.pts.push([...target.p]);
+function mark(p){
+  const c=cur();if(c.closed)return;
+  if(snap(p))c.closed=true;else{const m=pointAt(I(p));if(!m)return;c.pts.push(m)}
   navigator.vibrate?.(25);
-};
+}
+$('add').onclick=()=>mark({x:W/2,y:H/2});
+cv.addEventListener('pointerdown',e=>{
+  if(touch||!hom||!e.isPrimary)return;const p={x:e.clientX,y:e.clientY};cv.setPointerCapture(e.pointerId);
+  let move=null,b=26;for(const s of shapes)for(const q of s.pts){const k=P(q),d=k?D(k,p):99;if(d<b&&!(q===cur().pts[0]&&snap(p))){b=d;move=q}}
+  touch={p,move,old:move&&{...move}};
+});
+cv.addEventListener('pointermove',e=>{if(touch&&e.isPrimary)touch.p={x:e.clientX,y:e.clientY}});
+cv.addEventListener('pointerup',e=>{if(!touch||!e.isPrimary)return;const t=touch;t.p={x:e.clientX,y:e.clientY};if(!t.move)mark(t.p);touch=null});
+cv.addEventListener('pointercancel',()=>{if(touch?.move)Object.assign(touch.move,touch.old);touch=null});
+cv.addEventListener('contextmenu',e=>e.preventDefault());
 $('undo').onclick=()=>{let c=cur();if(!c.pts.length&&shapes.length>1){shapes.pop();c=cur()}if(c.closed)c.closed=false;else c.pts.pop()};
 $('new').onclick=()=>{if(cur().pts.length<2)cur().pts=[];else shapes.push({pts:[],closed:false})};
-$('high').onclick=()=>{high=!high;$('high').setAttribute('aria-pressed',high)};
-function setH(cm,write=true){
-  if(!(cm>=10&&cm<=400))return;
-  const k=cm/100/h;h=cm/100;for(const s of shapes)s.pts=s.pts.map(p=>p.map(v=>v*k)); // todo escala con la altura
-  if(write)$('hcm').value=Math.round(cm);try{localStorage.medirAltura=h}catch{}
-}
-$('hm').onclick=()=>setH(Math.round(h*100)-5);$('hp').onclick=()=>setH(Math.round(h*100)+5);
-$('hcm').oninput=e=>setH(+e.target.value,false);$('hcm').onblur=()=>$('hcm').value=Math.round(h*100);
-$('hcm').value=Math.round(h*100);
-function begin(m){mode=m;shapes=[{pts:[],closed:false}];$('gyro').hidden=m==='xr';$('gate').hidden=true;$('hud').hidden=false}
+const reset=()=>{shapes=[{pts:[],closed:false}];lastQuad=null};
+$('pause').onclick=()=>{paused=!paused;$('pause').setAttribute('aria-pressed',paused);$('pause').textContent=paused?'Seguir':'Pausar'};
+$('other').onclick=()=>{skip=quad&&mid(quad);quad=hom=null;miss=9;fits={};reset()};
+$('kind').onchange=()=>{try{localStorage.medirRef=$('kind').value}catch{}if(paused)$('pause').click();quad=hom=skip=null;fits={};reset()};
+try{if(REF[localStorage.medirRef])$('kind').value=localStorage.medirRef}catch{}
 
 /* ---------- Arranque ---------- */
-const WHY={
-  Insecure:'La cámara solo funciona si la página se abre con https.',
-  NotAllowedError:'No hay permiso para usar la cámara. Si estás dentro de la app de Claude, abre este enlace en Chrome o Safari. Si no, activa la cámara en los permisos del navegador.',
-  NotFoundError:'Este dispositivo no tiene cámara.',NotReadableError:'Otra app está usando la cámara. Ciérrala y prueba otra vez.',
-  NoMotion:'No llegan datos de los sensores de movimiento. Abre esta página en un teléfono, en Chrome o Safari, y permite el movimiento.'};
-const fail=e=>{$('msg').textContent=WHY[e?.name]||'No se pudo abrir la cámara. Prueba otra vez.';$('msg').hidden=false;$('go').disabled=false};
-// En iPhone hay que pedir permiso de movimiento tras un toque; otros navegadores también tienen esta función
-const askMotion=async()=>{try{return(await window.DeviceOrientationEvent?.requestPermission?.()??'granted')==='granted'}catch{return false}};
-let xr=false,perms=null,granted=false;
-async function go(){
-  $('msg').hidden=true;$('go').disabled=true;
-  if(xr)try{stopCam();return await startXR()}catch(e){console.warn('Sin realidad aumentada:',e)}
+const WHY={Insecure:'La cámara solo funciona si la página se abre con https.',
+  NotAllowedError:'No hay permiso para usar la cámara. Actívala en los permisos del navegador y prueba otra vez.',
+  NotFoundError:'Este dispositivo no tiene cámara.',NotReadableError:'Otra app está usando la cámara. Ciérrala y prueba otra vez.'};
+let running=false;
+async function openCam(){
+  $('go').disabled=true;
   try{
-    if(perms&&!granted)await perms.request(['camera','motion']); // en claude.ai, al aceptar se recarga la página
-    await askMotion(); // si se deniega no llegarán datos y startGyro avisa
-    await startGyro();
-  }catch(e){fail(e)}
+    if(!navigator.mediaDevices?.getUserMedia)throw{name:'Insecure'};
+    vid.srcObject=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});
+    await vid.play().catch(()=>{});
+    $('gate').hidden=true;$('hud').hidden=false;
+    if(!running){running=true;loop()}
+  }catch(e){$('msg').textContent=WHY[e?.name]||'No se pudo abrir la cámara. Prueba otra vez.'}
+  $('go').disabled=false;
 }
-$('go').onclick=()=>go().finally(()=>$('go').disabled=false);
-(async()=>{
-  xr=!!await navigator.xr?.isSessionSupported?.('immersive-ar').catch(()=>false);
-  if(window.claude?.use){
-    perms=await claude.use('permissions').catch(()=>null);
-    if(perms)try{granted=(await perms.state('camera'))==='granted'&&(await perms.state('motion'))==='granted'}catch{}
-    if(!granted)return;
-  }
-  // Sin toque previo cuando el navegador lo permite; la realidad aumentada y el iPhone exigen uno
-  if(!xr&&navigator.maxTouchPoints&&mode===null&&!$('go').disabled){
-    $('go').disabled=true;
-    try{
-      await openCam();$('gate').classList.add('live');
-      if(await askMotion())await startGyro();
-    }catch(e){fail(e)}finally{$('go').disabled=false}
-  }
-})();
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&vid.srcObject)vid.play().catch(()=>{})});
+$('go').onclick=openCam;openCam();
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden||!vid.srcObject)return;
+  if(vid.srcObject.getVideoTracks()[0]?.readyState==='ended')openCam();else vid.play().catch(()=>{});
+});
 }
 </script>
 </body>
